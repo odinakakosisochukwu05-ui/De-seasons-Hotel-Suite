@@ -1,81 +1,100 @@
 (() => {
-  const loader = document.querySelector('#site-loader');
-  if (loader) {
-    const loaderStarted = performance.now();
-    let loaderDismissed = false;
-    const dismissLoader = () => {
-      if (loaderDismissed) return;
-      loaderDismissed = true;
-      const remaining = Math.max(0, 700 - (performance.now() - loaderStarted));
-      window.setTimeout(() => {
-        loader.classList.add('is-hidden');
-        document.body.classList.remove('is-loading');
-        window.setTimeout(() => loader.remove(), 700);
-      }, remaining);
-    };
-    if (document.readyState === 'complete') dismissLoader();
-    else window.addEventListener('load', dismissLoader, { once: true });
-    window.setTimeout(dismissLoader, 4500);
-  }
+    'use strict';
 
-  const menuButton = document.querySelector('.menu-toggle');
-  const nav = document.querySelector('.main-nav');
-  menuButton?.addEventListener('click', () => {
-    const expanded = menuButton.getAttribute('aria-expanded') === 'true';
-    menuButton.setAttribute('aria-expanded', String(!expanded));
-    menuButton.setAttribute('aria-label', expanded ? 'Open navigation' : 'Close navigation');
-    nav.classList.toggle('open', !expanded);
-  });
+    const loader = document.getElementById('site-loader');
 
-  nav?.querySelectorAll('a').forEach(link => link.addEventListener('click', () => {
-    nav.classList.remove('open');
-    menuButton?.setAttribute('aria-expanded', 'false');
-    menuButton?.setAttribute('aria-label', 'Open navigation');
-  }));
+    // Hide the loader after the page finishes loading, with a safety timeout
+    // so a slow third-party resource cannot trap visitors behind the overlay.
+    if (loader) {
+        const loaderStarted = performance.now();
+        let loaderDismissed = false;
 
-  const year = document.querySelector('#year');
-  if (year) year.textContent = new Date().getFullYear();
+        const dismissLoader = () => {
+            if (loaderDismissed) return;
+            loaderDismissed = true;
 
-  const revealItems = document.querySelectorAll('.reveal');
-  if ('IntersectionObserver' in window) {
-    const revealObserver = new IntersectionObserver((entries, observer) => {
-      entries.forEach(entry => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('is-visible');
-          observer.unobserve(entry.target);
+            const minimumVisibleTime = 650;
+            const elapsed = performance.now() - loaderStarted;
+            const remaining = Math.max(0, minimumVisibleTime - elapsed);
+
+            window.setTimeout(() => {
+                loader.classList.add('is-hidden');
+                document.body.classList.remove('is-loading');
+
+                window.setTimeout(() => {
+                    loader.remove();
+                }, 700);
+            }, remaining);
+        };
+
+        if (document.readyState === 'complete') {
+            dismissLoader();
+        } else {
+            window.addEventListener('load', dismissLoader, { once: true });
         }
-      });
-    }, { threshold: 0.14, rootMargin: '0px 0px -35px 0px' });
-    revealItems.forEach(item => revealObserver.observe(item));
-  } else {
-    revealItems.forEach(item => item.classList.add('is-visible'));
-  }
 
-  const reviews = [
-    { text: 'It’s a beautiful environment with good services and tight security. Everything is standard and perfect.', author: 'BENNY PEDROOZ' },
-    { text: 'Nice hotel in Sapele with rooms and a lounge in one location. I enjoyed my stay in a clean space.', author: 'ABRAHAM EKEKE' },
-    { text: 'Very good place to be, very private with good services, a nice environment, and welcoming workers.', author: 'OFFICIAL BEA' }
-  ];
-  const slide = document.querySelector('.quote-slide');
-  const dots = [...document.querySelectorAll('.quote-dots button')];
-  let currentReview = 0;
+        window.setTimeout(dismissLoader, 4500);
+    }
 
-  function showReview(index) {
-    if (!slide) return;
-    currentReview = (index + reviews.length) % reviews.length;
-    const review = reviews[currentReview];
-    slide.querySelector('blockquote').textContent = review.text;
-    slide.querySelector('.quote-author').innerHTML = `${review.author} <span>· GOOGLE REVIEW</span>`;
-    slide.classList.remove('quote-slide');
-    void slide.offsetWidth;
-    slide.classList.add('quote-slide');
-    dots.forEach((dot, dotIndex) => {
-      dot.classList.toggle('active', dotIndex === currentReview);
-      dot.setAttribute('aria-current', dotIndex === currentReview ? 'true' : 'false');
-    });
-  }
+    // Accessible mobile navigation.
+    const menuButton = document.querySelector('.menu-toggle');
+    const nav = document.querySelector('.main-nav');
 
-  document.querySelector('.quote-arrow.prev')?.addEventListener('click', () => showReview(currentReview - 1));
-  document.querySelector('.quote-arrow.next')?.addEventListener('click', () => showReview(currentReview + 1));
-  dots.forEach((dot, index) => dot.addEventListener('click', () => showReview(index)));
+    if (menuButton && nav) {
+        const closeMenu = () => {
+            menuButton.setAttribute('aria-expanded', 'false');
+            menuButton.setAttribute('aria-label', 'Open navigation');
+            nav.classList.remove('open');
+        };
+
+        menuButton.addEventListener('click', () => {
+            const isExpanded = menuButton.getAttribute('aria-expanded') === 'true';
+            menuButton.setAttribute('aria-expanded', String(!isExpanded));
+            menuButton.setAttribute('aria-label', isExpanded ? 'Open navigation' : 'Close navigation');
+            nav.classList.toggle('open', !isExpanded);
+        });
+
+        nav.querySelectorAll('a').forEach(link => {
+            link.addEventListener('click', closeMenu);
+        });
+
+        document.addEventListener('keydown', event => {
+            if (event.key === 'Escape') closeMenu();
+        });
+
+        document.addEventListener('click', event => {
+            if (
+                nav.classList.contains('open') &&
+                !nav.contains(event.target) &&
+                !menuButton.contains(event.target)
+            ) {
+                closeMenu();
+            }
+        });
+    }
+
+    // Current year in the footer.
+    const year = document.getElementById('year');
+    if (year) year.textContent = new Date().getFullYear();
+
+    // Reveal-on-scroll effects, with a fallback for older browsers.
+    const revealItems = document.querySelectorAll('.reveal');
+
+    if ('IntersectionObserver' in window) {
+        const revealObserver = new IntersectionObserver((entries, observer) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('is-visible');
+                    observer.unobserve(entry.target);
+                }
+            });
+        }, {
+            threshold: 0.12,
+            rootMargin: '0px 0px -30px 0px'
+        });
+
+        revealItems.forEach(item => revealObserver.observe(item));
+    } else {
+        revealItems.forEach(item => item.classList.add('is-visible'));
+    }
 })();
